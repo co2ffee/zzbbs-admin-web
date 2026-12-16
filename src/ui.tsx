@@ -1,5 +1,5 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react'
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Snackbar, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, Snackbar, Stack, Typography } from '@mui/material'
 import { DataGrid, GridColDef } from '@mui/x-data-grid'
 import { api, ApiError, AuthError, Page } from './api'
 import { useAuth } from './auth'
@@ -109,3 +109,13 @@ export { ApiError }
 
 // 后端的 deleted 字段可能是 boolean（JDBC 把 tinyint(1) 映射成 true/false）或 0/1
 export const isDeleted = (v: unknown) => v === true || v === 1 || v === '1'
+
+// 上传进度条：显示百分比
+export function UploadProgress({ value }: { value: number }) {
+  return (
+    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 140, flexGrow: 1, maxWidth: 260 }}>
+      <LinearProgress variant="determinate" value={value} sx={{ flexGrow: 1, height: 6, borderRadius: 3 }} />
+      <Typography variant="caption" color="text.secondary" sx={{ minWidth: 36, textAlign: 'right' }}>{value}%</Typography>
+    </Stack>
+  )
+}

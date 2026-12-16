@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Avatar, Button, Checkbox, Chip, Divider, FormControlLabel, Stack, Switch, TextField, Typography } from '@mui/material'
 import { GridColDef } from '@mui/x-data-grid'
-import { api } from '../api'
-import { FormDialog, PageTitle, PagedGrid, useConfirm, useNotify, usePagedList } from '../ui'
+import { api, putFile } from '../api'
+import { FormDialog, PageTitle, PagedGrid, UploadProgress, useConfirm, useNotify, usePagedList } from '../ui'
 
 interface Row { id: number; name: string; image?: string; description?: string; score: number; stock: number; sort: number; enabled: boolean; rewardText?: string | null; rewardType?: string | null; rewardUrl?: string | null }
 interface Form { id?: number; name: string; image?: string; description: string; score: string; unlimited: boolean; stock: string; sort: string; enabled: boolean; newImage?: string; removeImage?: boolean; uploading?: boolean
   // 兑换后给用户看的内容：文本 + 一个文件（图片或视频）
-  rewardText: string; rewardType?: string; rewardUrl?: string; newRewardUrl?: string; newRewardType?: string; removeRewardFile?: boolean; uploadingReward?: boolean }
+  rewardText: string; rewardType?: string; rewardUrl?: string; newRewardUrl?: string; newRewardType?: string; removeRewardFile?: boolean; uploadingReward?: boolean; progress?: number; rewardProgress?: number }
 
 const empty: Form = { name: '', description: '', score: '', unlimited: true, stock: '10', sort: '0', enabled: true, rewardText: '' }
 
@@ -36,16 +36,10 @@ export default function ExchangeProducts() {
   // 图片和标签图标一样走预签名直传：先向后端要上传地址，浏览器直接 PUT 到存储桶，保存时只提交图片地址
   const pickImage = async (file?: File) => {
     if (!file || !edit) return
-    setEdit((e) => e && { ...e, uploading: true })
+    setEdit((e) => e && { ...e, uploading: true, progress: 0 })
     await run(async () => {
       const r = await api.get<{ uploadUrl: string; fileUrl: string }>('/admin/exchange/product/upload_url')
-      let res: Response
-      try {
-        res = await fetch(r.uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file })
-      } catch {
-        throw new Error('上传失败，请检查网络，或检查存储桶的跨域（CORS）设置')
-      }
-      if (!res.ok) throw new Error(`上传失败 (${res.status})`)
+      await putFile(r.uploadUrl, file, (progress) => setEdit((e) => e && { ...e, progress }))
       setEdit((e) => e && { ...e, newImage: r.fileUrl, image: r.fileUrl, removeImage: false })
     }, '图片已上传，保存后生效')
     setEdit((e) => e && { ...e, uploading: false })
@@ -54,16 +48,10 @@ export default function ExchangeProducts() {
   // 兑换后给用户看的文件：图片或视频，同样是预签名直传
   const pickReward = async (file: File | undefined, kind: 'image' | 'video') => {
     if (!file || !edit) return
-    setEdit((e) => e && { ...e, uploadingReward: true })
+    setEdit((e) => e && { ...e, uploadingReward: true, rewardProgress: 0 })
     await run(async () => {
       const r = await api.get<{ uploadUrl: string; fileUrl: string }>('/admin/exchange/product/upload_url', { type: kind })
-      let res: Response
-      try {
-        res = await fetch(r.uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file })
-      } catch {
-        throw new Error('上传失败，请检查网络，或检查存储桶的跨域（CORS）设置')
-      }
-      if (!res.ok) throw new Error(`上传失败 (${res.status})`)
+      await putFile(r.uploadUrl, file, (rewardProgress) => setEdit((e) => e && { ...e, rewardProgress }))
       setEdit((e) => e && { ...e, newRewardUrl: r.fileUrl, newRewardType: kind, rewardUrl: r.fileUrl, rewardType: kind, removeRewardFile: false })
     }, '文件已上传，保存后生效')
     setEdit((e) => e && { ...e, uploadingReward: false })
@@ -98,6 +86,7 @@ export default function ExchangeProducts() {
           <Button component="label" variant="outlined" disabled={edit?.uploading}>{edit?.uploading ? '上传中…' : edit?.image ? '更换图片' : '上传图片'}
             <input hidden type="file" accept="image/*" onChange={(e) => { pickImage(e.target.files?.[0]); e.target.value = '' }} />
           </Button>
+          {edit?.uploading && <UploadProgress value={edit.progress ?? 0} />}
           {edit?.image && <Button color="error" disabled={edit?.uploading} onClick={() => set({ image: undefined, newImage: undefined, removeImage: true })}>移除图片</Button>}
           {edit?.removeImage && !edit?.image && <Typography variant="caption" color="text.secondary">保存后商品不再显示图片</Typography>}
         </Stack>
@@ -120,6 +109,7 @@ export default function ExchangeProducts() {
           <Button component="label" variant="outlined" size="small" disabled={edit?.uploadingReward}>上传视频（mp4）
             <input hidden type="file" accept="video/mp4" onChange={(e) => { pickReward(e.target.files?.[0], 'video'); e.target.value = '' }} />
           </Button>
+          {edit?.uploadingReward && <UploadProgress value={edit.rewardProgress ?? 0} />}
           {edit?.rewardUrl && <Button color="error" size="small" disabled={edit?.uploadingReward} onClick={() => set({ rewardUrl: undefined, rewardType: undefined, newRewardUrl: undefined, newRewardType: undefined, removeRewardFile: true })}>移除文件</Button>}
           {edit?.removeRewardFile && !edit?.rewardUrl && <Typography variant="caption" color="text.secondary">保存后不再给文件</Typography>}
         </Stack>
