@@ -68,3 +68,17 @@ export const fmtTime = (s?: string | number | null) => {
   const d = new Date(s)
   return isNaN(d.getTime()) ? String(s) : d.toLocaleString()
 }
+
+// 浏览器直接 PUT 到存储桶（预签名地址）。用 XMLHttpRequest 而不是 fetch：fetch 拿不到上传进度。onProgress：0 ~ 100
+export function putFile(url: string, file: File, onProgress?: (percent: number) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('PUT', url)
+    xhr.setRequestHeader('Content-Type', file.type)
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable && onProgress) onProgress(Math.min(100, Math.round((e.loaded * 100) / e.total))) }
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`上传失败 (${xhr.status})`)))
+    xhr.onerror = () => reject(new Error('上传失败，请检查网络，或检查存储桶的跨域（CORS）设置'))
+    xhr.onabort = () => reject(new Error('上传已取消'))
+    xhr.send(file)
+  })
+}

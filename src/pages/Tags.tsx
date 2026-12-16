@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Avatar, Button, Stack, TextField } from '@mui/material'
 import { GridColDef } from '@mui/x-data-grid'
-import { api } from '../api'
-import { FormDialog, PageTitle, PagedGrid, useConfirm, useNotify, usePagedList } from '../ui'
+import { api, putFile } from '../api'
+import { FormDialog, PageTitle, PagedGrid, UploadProgress, useConfirm, useNotify, usePagedList } from '../ui'
 
 interface Row { id: number; name: string; description?: string; icon?: string; topicCount: number }
 
@@ -12,7 +12,7 @@ export default function Tags() {
   const [name, setName] = useState('')
   const [q, setQ] = useState({ name: '' })
   const list = usePagedList<Row>('/admin/tag/list', q)
-  const [edit, setEdit] = useState<(Row & { newIcon?: string; uploading?: boolean }) | null>(null)
+  const [edit, setEdit] = useState<(Row & { newIcon?: string; uploading?: boolean; progress?: number }) | null>(null)
 
   const columns: GridColDef<Row>[] = [
     { field: 'id', headerName: 'ID', width: 70 },
@@ -30,16 +30,10 @@ export default function Tags() {
   // 图标和用户端一样走预签名直传：先向后端要上传地址，浏览器直接 PUT 到存储桶，保存时只提交图标地址
   const pickIcon = async (file?: File) => {
     if (!file || !edit) return
-    setEdit((e) => e && { ...e, uploading: true })
+    setEdit((e) => e && { ...e, uploading: true, progress: 0 })
     await run(async () => {
       const r = await api.get<{ uploadUrl: string; fileUrl: string }>('/admin/tag/upload_url')
-      let res: Response
-      try {
-        res = await fetch(r.uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file })
-      } catch {
-        throw new Error('上传失败，请检查网络，或检查存储桶的跨域（CORS）设置')
-      }
-      if (!res.ok) throw new Error(`上传失败 (${res.status})`)
+      await putFile(r.uploadUrl, file, (progress) => setEdit((e) => e && { ...e, progress }))
       setEdit((e) => e && { ...e, newIcon: r.fileUrl, icon: r.fileUrl })
     }, '图标已上传，保存后生效')
     setEdit((e) => e && { ...e, uploading: false })
@@ -60,7 +54,7 @@ export default function Tags() {
       </Stack>
       <PagedGrid list={list} columns={columns as GridColDef[]} />
       {dialog}
-      <FormDialog open={!!edit} title="编辑标签" onClose={() => setEdit(null)} onSubmit={save}>
+      <FormDialog open={!!edit} title="编辑标签" onClose={() => setEdit(null)} onSubmit={save} submitting={edit?.uploading}>
         <TextField label="名称" value={edit?.name ?? ''} onChange={(e) => setEdit({ ...edit!, name: e.target.value })} />
         <TextField label="描述" multiline minRows={2} value={edit?.description ?? ''} onChange={(e) => setEdit({ ...edit!, description: e.target.value })} />
         <TextField label="话题数" type="number" value={edit?.topicCount ?? 0} onChange={(e) => setEdit({ ...edit!, topicCount: Number(e.target.value) })} />
@@ -69,6 +63,7 @@ export default function Tags() {
           <Button component="label" variant="outlined" disabled={edit?.uploading}>{edit?.uploading ? '上传中…' : '上传新图标（可选）'}
             <input hidden type="file" accept="image/*" onChange={(e) => { pickIcon(e.target.files?.[0]); e.target.value = '' }} />
           </Button>
+          {edit?.uploading && <UploadProgress value={edit.progress ?? 0} />}
         </Stack>
       </FormDialog>
     </>
