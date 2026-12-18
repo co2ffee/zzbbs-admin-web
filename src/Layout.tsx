@@ -16,6 +16,7 @@ import KeyIcon from '@mui/icons-material/Key'
 import CardGiftcardIcon from '@mui/icons-material/CardGiftcard'
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong'
 import StorefrontIcon from '@mui/icons-material/Storefront'
+import TimelineIcon from '@mui/icons-material/Timeline'
 import { useAuth } from './auth'
 
 const W = 208
@@ -26,6 +27,7 @@ export const NAV = [
   ['/files', '文件管理', <FolderIcon />],
   ['/tags', '标签管理', <LabelIcon />],
   ['/users', '用户管理', <PeopleIcon />],
+  ['/score-logs', '积分明细', <TimelineIcon />],
   ['/exchange-products', '兑换商品', <CardGiftcardIcon />],
   ['/exchange-orders', '兑换记录', <ReceiptLongIcon />],
   ['/market-items', '用户集市', <StorefrontIcon />],
