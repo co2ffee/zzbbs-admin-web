@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Avatar, Button, Checkbox, FormControlLabel, Stack, TextField } from '@mui/material'
 import { GridColDef } from '@mui/x-data-grid'
 import { api, fmtTime } from '../api'
@@ -9,6 +10,7 @@ interface Row { id: number; username: string; avatar?: string; email?: string; w
 export default function Users() {
   const { run, ok } = useNotify()
   const { confirm, dialog } = useConfirm()
+  const navigate = useNavigate()
   const [username, setUsername] = useState('')
   const [q, setQ] = useState({ username: '' })
   const list = usePagedList<Row>('/admin/user/list', q)
@@ -22,9 +24,10 @@ export default function Users() {
     { field: 'score', headerName: '积分', width: 80 },
     { field: 'active', headerName: '已激活', width: 90, valueFormatter: (v) => (v ? '是' : '否') },
     { field: 'inTime', headerName: '注册时间', width: 170, valueFormatter: (v) => fmtTime(v as string) },
-    { field: 'actions', headerName: '操作', width: 260, sortable: false, renderCell: ({ row }) => (
+    { field: 'actions', headerName: '操作', width: 340, sortable: false, renderCell: ({ row }) => (
       <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', height: '100%' }}>
         <Button size="small" onClick={async () => { const u = await api.get<Row>('/admin/user/edit', { id: row.id }); setEdit({ ...u, password: '' }) }}>编辑</Button>
+        <Button size="small" onClick={() => navigate(`/score-logs?username=${encodeURIComponent(row.username)}`)}>积分明细</Button>
         <Button size="small" onClick={() => confirm(`刷新 ${row.username} 的 token？对方需重新登录`, () => run(async () => { await api.get('/admin/user/refreshToken', { id: row.id }) }, '已刷新'))}>刷新token</Button>
         <Button size="small" color="error" onClick={() => confirm(`删除用户 ${row.username}？`, () => run(async () => { await api.get('/admin/user/delete', { id: row.id }); list.reload() }))}>删除</Button>
       </Stack>) },
